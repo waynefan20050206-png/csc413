@@ -74,6 +74,16 @@ public class Game {
         return MoveGenerator.legalMoves(board, sideToMove);
     }
 
+    /** Returns the current check or game-over state. */
+    public GameStatus status() {
+        return MoveGenerator.status(board, sideToMove);
+    }
+
+    /** Returns whether the position has reached checkmate or stalemate. */
+    public boolean isGameOver() {
+        return status().isGameOver();
+    }
+
     /**
      * Finds the legal move matching notation such as {@code "e2e4"} or
      * {@code "e7e8q"}, if there is one.

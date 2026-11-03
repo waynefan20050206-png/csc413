@@ -79,6 +79,19 @@ public final class MoveGenerator {
     }
 
     /**
+     * Describes the current position for the side whose turn it is.
+     */
+    public static GameStatus status(Board board, Color sideToMove) {
+        boolean inCheck = isInCheck(board, sideToMove);
+        boolean hasLegalMove = !legalMoves(board, sideToMove).isEmpty();
+
+        if (hasLegalMove) {
+            return inCheck ? GameStatus.CHECK : GameStatus.IN_PROGRESS;
+        }
+        return inCheck ? GameStatus.CHECKMATE : GameStatus.STALEMATE;
+    }
+
+    /**
      * Every geometrically possible move for {@code color}, king safety aside.
      *
      * <p>This is the loop from session 6 §3 and M3's {@code Game.legalMoves()},

@@ -1,6 +1,10 @@
 package edu.sfsu.csc413.chess.view;
 
 import edu.sfsu.csc413.chess.engine.Game;
+import edu.sfsu.csc413.chess.model.Move;
+
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Connects the player's decisions to the game: carry out what was asked, then
@@ -19,6 +23,7 @@ public class GameController {
 
     private final Game game;
     private final BoardView view;
+    private boolean playerStopped;
 
     public GameController(Game game, BoardView view) {
         this.game = game;
@@ -35,7 +40,9 @@ public class GameController {
      * view with {@link BoardView#start}.
      */
     public void start() {
-        throw new UnsupportedOperationException("M6: implement GameController.start");
+        view.showMessage("Welcome to CSC 413 Chess.");
+        view.render(game);
+        view.start(this);
     }
 
     /**
@@ -46,7 +53,9 @@ public class GameController {
      * {@code start}; an event-driven view never calls it.
      */
     public void runLoop() {
-        throw new UnsupportedOperationException("M6: implement GameController.runLoop");
+        while (!playerStopped && !game.isGameOver()) {
+            handle(view.nextAction(game));
+        }
     }
 
     /**
@@ -57,6 +66,64 @@ public class GameController {
      * each of the four actions does and what the player is told.
      */
     public void handle(PlayerAction action) {
-        throw new UnsupportedOperationException("M6: implement GameController.handle");
+        switch (action) {
+            case PlayerAction.Move requested -> play(requested.notation());
+            case PlayerAction.Undo ignored -> takeBack();
+            case PlayerAction.ShowMoves ignored -> showLegalChoices();
+            case PlayerAction.Quit ignored -> {
+                playerStopped = true;
+                view.showMessage("Goodbye.");
+                view.close();
+                return;
+            }
+        }
+
+        view.render(game);
+        announceResult();
+    }
+
+    private void play(String notation) {
+        Optional<Move> move = game.findLegalMove(notation);
+        if (move.isEmpty() && notation != null && notation.length() == 4) {
+            String promotedNotation = notation
+                    + Character.toLowerCase(view.promotionChoice(game).symbol());
+            move = game.findLegalMove(promotedNotation);
+        }
+
+        if (move.isPresent()) {
+            game.play(move.orElseThrow());
+        } else {
+            view.showMessage("Not a legal move: '" + notation + "'.");
+        }
+    }
+
+    private void takeBack() {
+        if (game.undoLastMove().isEmpty()) {
+            view.showMessage("Nothing to undo.");
+        }
+    }
+
+    private void showLegalChoices() {
+        List<String> choices = game.legalMoves().stream()
+                .map(Move::toString)
+                .sorted()
+                .toList();
+        view.showMessage(choices.size() + " legal moves: " + String.join(" ", choices));
+    }
+
+    private void announceResult() {
+        switch (game.status()) {
+            case CHECKMATE -> {
+                view.showMessage("Checkmate. " + game.sideToMove().opposite() + " wins.");
+                view.close();
+            }
+            case STALEMATE -> {
+                view.showMessage("Stalemate. The game is a draw.");
+                view.close();
+            }
+            case IN_PROGRESS, CHECK -> {
+                // The game continues.
+            }
+        }
     }
 }
