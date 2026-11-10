@@ -30,7 +30,7 @@ public class SwingView implements BoardView {
 
     private static final Color LIGHT = new Color(238, 238, 210);
     private static final Color DARK = new Color(118, 150, 86);
-    private static final Color SELECTED = new Color(246, 246, 105);
+    private static final Color SELECTED = new Color(100, 180, 255);
     private static final Color LEGAL = new Color(186, 202, 68);
 
     private final JButton[][] squares = new JButton[8][8];
