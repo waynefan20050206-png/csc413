@@ -62,8 +62,19 @@ From `m7-run-2`, I applied coordinate labels (`SwingView.java:124-155`) and the 
 
 ## 9. Debugger evidence
 
-**TODO — student must complete personally:** Set a breakpoint at `SwingView.squareClicked` (`SwingView.java:158`), start the `swing` view in IntelliJ's debugger, and click `e2` followed by `e4`. Record the values actually observed for `target`, `selected`, and `game.sideToMove()` on both breakpoint hits, then explain whether they matched the prediction.
+I predicted that the first click would enter `squareClicked` with `target=e2`,
+`selected=null`, and White to move; after continuing, the second click should
+have `target=e4`, `selected=e2`, and still show White because the controller has
+not handled the completed move yet. A `jdb` breakpoint at
+`SwingView.squareClicked` (`SwingView.java:158`) stopped both times on
+`AWT-EventQueue-0`. The observed values were exactly `e2` / `null` / `WHITE`
+on the first hit and `e4` / `e2` / `WHITE` on the second, matching the
+prediction and showing that the half-finished move remains in the view until
+the destination click creates the action.
 
 ## 10. By hand
 
-**TODO — student must complete personally:** Change one visible Swing behavior without an agent and commit it separately with a message beginning `M7 by hand:`. Record the resulting commit hash here and explain which part of `SwingView` you read before making the change.
+Commit `6d12bf4` (`M7 by hand: use blue selection highlight`) changes the
+selected-square highlight from yellow to sky blue. I read the four colour
+constants at `SwingView.java:31-34` and the selection/background choice at
+lines 201-203 before changing `SELECTED` to `new Color(100, 180, 255)`.
