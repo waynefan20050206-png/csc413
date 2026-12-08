@@ -1,47 +1,39 @@
 # Instructions for coding agents
 
-This is a chess engine built with MVC. The model and controller are finished.
-Your job in M7 is to add views only.
+This repository is currently implementing M8: special moves proved by Perft.
+The M7 views are complete and must continue to work through the existing
+`Game` and `GameController` APIs.
 
 ## Do
 
-- Add views as new classes in `src/main/java/edu/sfsu/csc413/chess/view/`
-  or a package below it.
-- Implement `BoardView`. Read it, `ConsoleView`, `PlayerAction`, and `Main`
-  before writing code.
-- Read the game only through `Game`: `board()`, `sideToMove()`,
-  `legalMoves()`, `status()`, and `history()`.
-- Send every player request to `GameController` as a `PlayerAction`.
-- Extend the command-line selection in `Main` for each new view.
-- Keep Swing work on the event-dispatch thread and make pieces readable on
-  both light and dark squares.
+- Keep every existing test green and add the eleven published Perft counts.
+- Implement castling and en passant as legal moves of `Game`.
+- Track castling rights and the en passant target as game state that undo can
+  restore exactly.
+- Add `Fen.load(String)` and `Perft.count(Game, int)` with the signatures from
+  the M8 handout.
+- Make `Perft.count` restore the board, side to move, move history, castling
+  rights, and en passant state after every branch.
+- Keep the console and Swing views working without putting chess rules in a
+  view.
+- Use only the JDK and the dependencies already present in `pom.xml`.
 
 ## Don't
 
-- Don't change anything in `model/`, `engine/`, or `factory/`.
-- Don't change `BoardView`, `PlayerAction`, `GameController`, `ConsoleView`,
-  or `EmojiView`.
-- Don't call `game.play`, `game.undoLastMove`, or another method that changes
-  the game. Only the controller changes the game.
-- Don't implement chess rules in a view. Legal moves come from
-  `game.legalMoves()`; check and checkmate come from `game.status()`.
-- Don't wait for the next move inside a window. A window's `start` builds the
-  window and returns; it never calls `controller.runLoop()`. A modal dialog
-  that asks one question, such as which promotion piece to use, is fine.
-- Don't add dependencies or change `pom.xml`; Swing is part of the JDK.
+- Don't modify or delete an existing test to make the build pass.
+- Don't copy a groupmate's implementation. Work from the official M8 rules and
+  published Perft counts.
+- Don't implement castling or en passant in a view.
+- Don't push or create the `submit-m8` tag until the user explicitly asks.
+- Don't write the student's reflective answers in `DECISIONS.md` or
+  `m8-submission.md`; the handout requires those answers in the student's own
+  words. An agent may fact-check them after the student writes them.
 
 ## Check your work
 
-- Run `./mvnw test`; all existing tests must pass, with none changed or
-  deleted.
-- Check `git diff --stat submit-m6 HEAD`. It may list only new view files,
-  `Main.java`, M7 instructions and submission files, and the M7 handout.
-- Search new views for `game.play`, `undoLastMove`, and `runLoop`; there must
-  be no matches.
-- Exercise Fool's Mate, an illegal move, Undo, and promotion through the
-  controller.
-
-## Stop and ask
-
-If a file under "Don't" appears necessary, stop and explain why instead of
-changing it.
+- Run `./mvnw test` and keep all existing tests green.
+- Verify all eleven published Perft counts for the start position, Kiwipete,
+  and Position 3.
+- Verify Perft leaves the entire game unchanged.
+- Exercise castling and en passant through `Game.findLegalMove` and undo each.
+- Confirm `git status` is clean before any eventual submission tag.
