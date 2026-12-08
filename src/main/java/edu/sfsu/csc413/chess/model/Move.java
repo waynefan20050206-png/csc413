@@ -19,8 +19,40 @@ package edu.sfsu.csc413.chess.model;
  * @param moved       the piece that moved
  * @param captured    the piece removed by this move, or null for a quiet move
  * @param promotesTo  the type a pawn became, or null if this is not a promotion
+ * @param kind        whether the move changes squares beyond its endpoints
  */
-public record Move(Position from, Position to, Piece moved, Piece captured, PieceType promotesTo) {
+public record Move(
+        Position from,
+        Position to,
+        Piece moved,
+        Piece captured,
+        PieceType promotesTo,
+        Kind kind) {
+
+    public Move {
+        if (from == null || to == null || moved == null || kind == null) {
+            throw new IllegalArgumentException(
+                    "Move endpoints, moved piece, and kind cannot be null");
+        }
+    }
+
+    /** Describes moves that alter squares beyond the usual endpoints. */
+    public enum Kind {
+        NORMAL,
+        CASTLE_KINGSIDE,
+        CASTLE_QUEENSIDE,
+        EN_PASSANT
+    }
+
+    /** Keeps the original five-argument API used by earlier milestones. */
+    public Move(
+            Position from,
+            Position to,
+            Piece moved,
+            Piece captured,
+            PieceType promotesTo) {
+        this(from, to, moved, captured, promotesTo, Kind.NORMAL);
+    }
 
     /**
      * A move to an empty square.
@@ -49,6 +81,32 @@ public record Move(Position from, Position to, Piece moved, Piece captured, Piec
 
     public boolean isPromotion() {
         return promotesTo != null;
+    }
+
+    public boolean isCastle() {
+        return kind == Kind.CASTLE_KINGSIDE
+                || kind == Kind.CASTLE_QUEENSIDE;
+    }
+
+    public boolean isEnPassant() {
+        return kind == Kind.EN_PASSANT;
+    }
+
+    public static Move castle(
+            Position from, Position to, Piece king, boolean kingSide) {
+        return new Move(
+                from,
+                to,
+                king,
+                null,
+                null,
+                kingSide ? Kind.CASTLE_KINGSIDE : Kind.CASTLE_QUEENSIDE);
+    }
+
+    public static Move enPassant(
+            Position from, Position to, Piece pawn, Piece capturedPawn) {
+        return new Move(
+                from, to, pawn, capturedPawn, null, Kind.EN_PASSANT);
     }
 
     /**

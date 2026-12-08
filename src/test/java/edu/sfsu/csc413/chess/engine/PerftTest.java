@@ -1,7 +1,12 @@
 package edu.sfsu.csc413.chess.engine;
 
+import edu.sfsu.csc413.chess.model.Move;
+import edu.sfsu.csc413.chess.model.Position;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -23,5 +28,24 @@ class PerftTest {
     })
     void matchesPublishedCounts(String fen, int depth, long expected) {
         assertEquals(expected, Perft.count(Fen.load(fen), depth));
+    }
+
+    @Test
+    void restoresEveryPartOfGameState() {
+        Game game = Fen.load(
+                "r3k2r/8/8/3pP3/8/8/8/R3K2R w KQkq d6 0 1");
+        String boardBefore = game.board().toString();
+        List<Move> historyBefore = game.history();
+        CastlingRights rightsBefore = game.castlingRights();
+        Position enPassantBefore = game.enPassantTarget();
+        var sideBefore = game.sideToMove();
+
+        Perft.count(game, 2);
+
+        assertEquals(boardBefore, game.board().toString());
+        assertEquals(historyBefore, game.history());
+        assertEquals(rightsBefore, game.castlingRights());
+        assertEquals(enPassantBefore, game.enPassantTarget());
+        assertEquals(sideBefore, game.sideToMove());
     }
 }

@@ -2,8 +2,12 @@ package edu.sfsu.csc413.chess.engine;
 
 import edu.sfsu.csc413.chess.model.Board;
 import edu.sfsu.csc413.chess.model.Color;
+import edu.sfsu.csc413.chess.model.King;
 import edu.sfsu.csc413.chess.model.Move;
+import edu.sfsu.csc413.chess.model.Pawn;
+import edu.sfsu.csc413.chess.model.Piece;
 import edu.sfsu.csc413.chess.model.Position;
+import edu.sfsu.csc413.chess.model.Rook;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +59,136 @@ public final class MoveGenerator {
             }
         }
         return legalMoves;
+    }
+
+    /**
+     * Every legal move using the full game state, including castling and
+     * en passant information that cannot be recovered from the board alone.
+     */
+    public static List<Move> legalMoves(Game game) {
+        Board board = game.board();
+        Color color = game.sideToMove();
+        List<Move> candidates = new ArrayList<>(pseudoLegalMoves(board, color));
+
+        addEnPassantCandidates(game, candidates);
+        addCastleCandidates(game, candidates);
+
+        List<Move> legalMoves = new ArrayList<>();
+        for (Move move : candidates) {
+            board.apply(move);
+            try {
+                if (!isInCheck(board, color)) {
+                    legalMoves.add(move);
+                }
+            } finally {
+                board.undo(move);
+            }
+        }
+        return legalMoves;
+    }
+
+    private static void addEnPassantCandidates(Game game, List<Move> moves) {
+        Position target = game.enPassantTarget();
+        if (target == null || !game.board().isEmpty(target)) {
+            return;
+        }
+
+        Board board = game.board();
+        Color color = game.sideToMove();
+        int pawnRank = target.rank() - color.pawnDirection();
+        if (!Position.isOnBoard(target.file(), pawnRank)) {
+            return;
+        }
+
+        Position capturedSquare = new Position(target.file(), pawnRank);
+        Piece capturedPawn = board.pieceAt(capturedSquare);
+        if (!(capturedPawn instanceof Pawn)
+                || capturedPawn.color() == color) {
+            return;
+        }
+
+        for (int fileDelta : new int[] { -1, 1 }) {
+            int fromFile = target.file() + fileDelta;
+            if (!Position.isOnBoard(fromFile, pawnRank)) {
+                continue;
+            }
+
+            Position from = new Position(fromFile, pawnRank);
+            Piece pawn = board.pieceAt(from);
+            if (pawn instanceof Pawn && pawn.color() == color) {
+                moves.add(Move.enPassant(from, target, pawn, capturedPawn));
+            }
+        }
+    }
+
+    private static void addCastleCandidates(Game game, List<Move> moves) {
+        Board board = game.board();
+        Color color = game.sideToMove();
+        int rank = color == Color.WHITE ? 0 : 7;
+        Position kingFrom = new Position(4, rank);
+        Piece king = board.pieceAt(kingFrom);
+
+        if (!(king instanceof King)
+                || king.color() != color
+                || isInCheck(board, color)) {
+            return;
+        }
+
+        addCastleCandidate(game, moves, king, true);
+        addCastleCandidate(game, moves, king, false);
+    }
+
+    private static void addCastleCandidate(
+            Game game, List<Move> moves, Piece king, boolean kingSide) {
+        Color color = game.sideToMove();
+        if (!game.castlingRights().allows(color, kingSide)) {
+            return;
+        }
+
+        Board board = game.board();
+        int rank = color == Color.WHITE ? 0 : 7;
+        Position kingFrom = new Position(4, rank);
+        Position rookSquare = new Position(kingSide ? 7 : 0, rank);
+        Piece rook = board.pieceAt(rookSquare);
+        if (!(rook instanceof Rook) || rook.color() != color) {
+            return;
+        }
+
+        int transitFile = kingSide ? 5 : 3;
+        int destinationFile = kingSide ? 6 : 2;
+        int firstEmptyFile = kingSide ? 5 : 1;
+        int lastEmptyFile = kingSide ? 6 : 3;
+        for (int file = firstEmptyFile; file <= lastEmptyFile; file++) {
+            if (!board.isEmpty(new Position(file, rank))) {
+                return;
+            }
+        }
+
+        Position transit = new Position(transitFile, rank);
+        if (!kingSafeAfterStep(board, kingFrom, transit, king, color)) {
+            return;
+        }
+
+        moves.add(Move.castle(
+                kingFrom,
+                new Position(destinationFile, rank),
+                king,
+                kingSide));
+    }
+
+    private static boolean kingSafeAfterStep(
+            Board board,
+            Position from,
+            Position to,
+            Piece king,
+            Color color) {
+        Move step = Move.quiet(from, to, king);
+        board.apply(step);
+        try {
+            return !isInCheck(board, color);
+        } finally {
+            board.undo(step);
+        }
     }
 
     /**

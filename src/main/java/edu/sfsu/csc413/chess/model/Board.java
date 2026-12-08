@@ -24,6 +24,17 @@ public class Board {
     }
 
     public void apply(Move move) {
+        if (move.isCastle()) {
+            applyCastle(move);
+            return;
+        }
+        if (move.isEnPassant()) {
+            place(move.from(), null);
+            place(new Position(move.to().file(), move.from().rank()), null);
+            place(move.to(), move.moved());
+            return;
+        }
+
         place(move.from(), null);
         Piece pieceToPlace = move.isPromotion()
                 ? createPromoted(move.promotesTo(), move.moved().color())
@@ -32,8 +43,45 @@ public class Board {
     }
 
     public void undo(Move move) {
+        if (move.isCastle()) {
+            undoCastle(move);
+            return;
+        }
+        if (move.isEnPassant()) {
+            place(move.to(), null);
+            place(move.from(), move.moved());
+            place(new Position(move.to().file(), move.from().rank()), move.captured());
+            return;
+        }
+
         place(move.from(), move.moved());
         place(move.to(), move.captured());
+    }
+
+    private void applyCastle(Move move) {
+        int rank = move.from().rank();
+        boolean kingSide = move.kind() == Move.Kind.CASTLE_KINGSIDE;
+        Position rookFrom = new Position(kingSide ? 7 : 0, rank);
+        Position rookTo = new Position(kingSide ? 5 : 3, rank);
+        Piece rook = pieceAt(rookFrom);
+
+        place(move.from(), null);
+        place(move.to(), move.moved());
+        place(rookFrom, null);
+        place(rookTo, rook);
+    }
+
+    private void undoCastle(Move move) {
+        int rank = move.from().rank();
+        boolean kingSide = move.kind() == Move.Kind.CASTLE_KINGSIDE;
+        Position rookFrom = new Position(kingSide ? 5 : 3, rank);
+        Position rookTo = new Position(kingSide ? 7 : 0, rank);
+        Piece rook = pieceAt(rookFrom);
+
+        place(move.to(), null);
+        place(move.from(), move.moved());
+        place(rookFrom, null);
+        place(rookTo, rook);
     }
 
     /**

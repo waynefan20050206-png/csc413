@@ -3,7 +3,11 @@ package edu.sfsu.csc413.chess.engine;
 import edu.sfsu.csc413.chess.factory.BoardFactory;
 import edu.sfsu.csc413.chess.model.Board;
 import edu.sfsu.csc413.chess.model.Color;
+import edu.sfsu.csc413.chess.model.King;
 import edu.sfsu.csc413.chess.model.Move;
+import edu.sfsu.csc413.chess.model.Pawn;
+import edu.sfsu.csc413.chess.model.Position;
+import edu.sfsu.csc413.chess.model.Rook;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,21 +31,47 @@ public class Game {
 
     private final List<Move> history = new ArrayList<>();
 
+    private final List<StateBeforeMove> previousStates = new ArrayList<>();
+
     private Color sideToMove;
+
+    private CastlingRights castlingRights;
+
+    private Position enPassantTarget;
+
+    private record StateBeforeMove(
+            Color sideToMove,
+            CastlingRights castlingRights,
+            Position enPassantTarget) {
+    }
 
     /**
      * Starts a game from the standard opening position.
      */
     public Game() {
-        this(BoardFactory.standard(), Color.WHITE);
+        this(BoardFactory.standard(), Color.WHITE, CastlingRights.all(), null);
     }
 
     /**
      * Starts a game from a given position — used by tests and FEN loading.
      */
     public Game(Board board, Color sideToMove) {
+        this(board, sideToMove, CastlingRights.none(), null);
+    }
+
+    /** Starts a game from a board and its history-dependent FEN state. */
+    public Game(
+            Board board,
+            Color sideToMove,
+            CastlingRights castlingRights,
+            Position enPassantTarget) {
+        if (board == null || sideToMove == null || castlingRights == null) {
+            throw new IllegalArgumentException("Game state cannot be null");
+        }
         this.board = board;
         this.sideToMove = sideToMove;
+        this.castlingRights = castlingRights;
+        this.enPassantTarget = enPassantTarget;
     }
 
     public Board board() {
@@ -50,6 +80,14 @@ public class Game {
 
     public Color sideToMove() {
         return sideToMove;
+    }
+
+    public CastlingRights castlingRights() {
+        return castlingRights;
+    }
+
+    public Position enPassantTarget() {
+        return enPassantTarget;
     }
 
     /**
@@ -71,12 +109,16 @@ public class Game {
      * or its callers.
      */
     public List<Move> legalMoves() {
-        return MoveGenerator.legalMoves(board, sideToMove);
+        return MoveGenerator.legalMoves(this);
     }
 
     /** Returns the current check or game-over state. */
     public GameStatus status() {
-        return MoveGenerator.status(board, sideToMove);
+        boolean inCheck = MoveGenerator.isInCheck(board, sideToMove);
+        if (legalMoves().isEmpty()) {
+            return inCheck ? GameStatus.CHECKMATE : GameStatus.STALEMATE;
+        }
+        return inCheck ? GameStatus.CHECK : GameStatus.IN_PROGRESS;
     }
 
     /** Returns whether the position has reached checkmate or stalemate. */
@@ -113,8 +155,33 @@ public class Game {
         if (!legalMoves().contains(move)) {
             throw new IllegalArgumentException("Illegal move: " + move);
         }
+
+        previousStates.add(new StateBeforeMove(
+                sideToMove, castlingRights, enPassantTarget));
+
+        CastlingRights nextRights = castlingRights;
+        if (move.moved() instanceof King) {
+            nextRights = nextRights.afterKingMove(sideToMove);
+        }
+        if (move.moved() instanceof Rook) {
+            nextRights = nextRights.afterRookLeaves(move.from());
+        }
+        if (move.captured() instanceof Rook) {
+            nextRights = nextRights.afterRookLeaves(move.to());
+        }
+
+        Position nextEnPassantTarget = null;
+        if (move.moved() instanceof Pawn
+                && Math.abs(move.to().rank() - move.from().rank()) == 2) {
+            nextEnPassantTarget = new Position(
+                    move.from().file(),
+                    (move.from().rank() + move.to().rank()) / 2);
+        }
+
         board.apply(move);
         history.add(move);
+        castlingRights = nextRights;
+        enPassantTarget = nextEnPassantTarget;
         sideToMove = sideToMove.opposite();
     }
 
@@ -131,7 +198,11 @@ public class Game {
 
         Move move = history.removeLast();
         board.undo(move);
-        sideToMove = sideToMove.opposite();
+
+        StateBeforeMove previous = previousStates.removeLast();
+        sideToMove = previous.sideToMove();
+        castlingRights = previous.castlingRights();
+        enPassantTarget = previous.enPassantTarget();
         return Optional.of(move);
     }
 }
